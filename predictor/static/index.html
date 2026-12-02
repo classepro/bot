@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🤖 Predicteur Pro V14 — IA en ligne (Python)</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= EN-TÊTE ================= -->
+  <header>
+    <h1>🤖 Predicteur Pro <span class="grad">V14</span></h1>
+    <p class="subtitle">Apprentissage en ligne · Python · scikit-learn — chaque erreur est apprise et évitée immédiatement</p>
+    <div class="status-row">
+      <span class="pill" id="modeBadge">MODE —</span>
+      <span class="pill status-pill"><span class="dot" id="statusDot"></span> <span id="statusText">Chargement…</span></span>
+      <button id="btnStart" class="btn btn-start">▶ Démarrer</button>
+      <button id="btnStop" class="btn btn-stop">■ Arrêter</button>
+    </div>
+    <p class="collector-msg" id="collectorMsg"></p>
+  </header>
+
+  <!-- ================= RECOMMANDATION ================= -->
+  <section class="card rec-card" id="recCard">
+    <div class="card-head"><span class="pulse-dot"></span> RECOMMANDATION IA</div>
+
+    <div id="recActive" style="display:none">
+      <div class="rec-main">
+        <div class="rec-block big"><span id="recTarget">—</span><small>cible (cash-out)</small></div>
+        <div class="rec-block"><span id="recProb">—</span><small>P atteinte en ≤ 3 manches</small></div>
+        <div class="rec-block"><span id="recEmp">—</span><small>référence empirique</small></div>
+        <div class="rec-block"><span id="recEv">—</span><small>espérance estimée / mise</small></div>
+        <div class="rec-block"><span id="recConf">—</span><small>confiance</small></div>
+      </div>
+      <div class="rec-badges">
+        <span class="badge badge-round" id="roundBadge" style="display:none">Round 1/3</span>
+        <span class="badge badge-pen" id="penBadge" style="display:none">pénalisée (mémoire d'erreurs)</span>
+      </div>
+      <div class="rec-observed" id="recObserved"></div>
+    </div>
+
+    <div id="recIdle">
+      <p class="rec-idle-text" id="recIdleText">⏳ En attente de données…</p>
+    </div>
+
+    <div class="ev-warning" id="evWarning" style="display:none"></div>
+    <div class="rec-last" id="recLast">🧠 Dernier apprentissage : —</div>
+  </section>
+
+  <!-- ================= COMPTEURS ================= -->
+  <section class="stats-row">
+    <div class="card stat-card">
+      <div class="stat-value green" id="statSuccess">0</div>
+      <div class="stat-label">✅ Validées</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-value red" id="statFail">0</div>
+      <div class="stat-label">❌ Échouées</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-value purple" id="statRate">—</div>
+      <div class="stat-label">🎯 Taux <span class="muted" id="statWilson"></span></div>
+    </div>
+  </section>
+
+  <!-- ================= MODÈLE VS RÉFÉRENCE ================= -->
+  <section class="card">
+    <div class="card-head">⚖️ MODÈLE VS RÉFÉRENCE EMPIRIQUE</div>
+    <div class="grid3" id="signalGrid">
+      <div class="mini-card"><div class="mini-value" id="sigModel">—</div><div class="mini-label">P moyenne annoncée</div></div>
+      <div class="mini-card"><div class="mini-value" id="sigBase">—</div><div class="mini-label">Référence empirique</div></div>
+      <div class="mini-card"><div class="mini-value" id="sigObs">—</div><div class="mini-label">Réussite observée</div></div>
+    </div>
+    <p class="note" id="signalVerdict">Il faut au moins 30 prédictions terminées pour comparer le modèle à la référence statistique.</p>
+  </section>
+
+  <!-- ================= APPRENTISSAGE EN CONTINU ================= -->
+  <section class="card">
+    <div class="card-head">🎓 APPRENTISSAGE EN CONTINU</div>
+    <div class="grid3">
+      <div class="mini-card">
+        <div class="mini-value" id="tauValue">—</div>
+        <div class="mini-label">Seuil τ appris <span id="tauArrow"></span></div>
+        <div class="mini-note" id="tauNote">Resserré après chaque erreur, relâché après chaque réussite. En dessous : abstention.</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-value" id="memValue">—</div>
+        <div class="mini-label">Mémoire d'erreurs</div>
+        <div class="mini-note" id="memNote">—</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-value" id="modelValue">—</div>
+        <div class="mini-label">Modèle en ligne</div>
+        <div class="mini-note" id="modelNote">—</div>
+      </div>
+    </div>
+    <div class="grid2 mech">
+      <div class="mech-item">⚡ <strong>Pas adaptatif :</strong> après une erreur franche, le pas d'apprentissage η est multiplié — le modèle corrige fort, immédiatement.</div>
+      <div class="mech-item">🛡️ <strong>Mémoire d'erreurs :</strong> une situation proche d'un échec récent (même zone de cible) est refusée ou pénalisée, dès la manche suivante.</div>
+      <div class="mech-item">🎯 <strong>Calibration isotonique :</strong> les probabilités annoncées sont recalées à chaque résultat (scikit-learn).</div>
+      <div class="mech-item">🔄 <strong>Détection de dérive :</strong> si le modèle sous-performe la référence, il est réentraîné sur les observations récentes (replay).</div>
+    </div>
+    <h3 class="section-sub">🧠 Journal d'apprentissage</h3>
+    <div class="log" id="learnLog"><div class="log-empty">En attente d'événements…</div></div>
+  </section>
+
+  <!-- ================= SUIVI STATISTIQUE ================= -->
+  <section class="card">
+    <div class="card-head">📈 SUIVI STATISTIQUE</div>
+    <p class="note" id="statsSub">—</p>
+    <div class="grid2">
+      <div class="mini-card">
+        <div class="mini-value" id="metricIndependent">0</div>
+        <div class="mini-label">Échantillon indépendant</div>
+        <div class="mini-note">Prédictions terminées. Une seule prédiction active à la fois : aucune manche n'est partagée entre deux prédictions (indépendance par construction, contrairement à la V13).</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-value" id="metricDaily">0 / 0</div>
+        <div class="mini-label">Résultats du jour</div>
+        <div class="mini-note" id="metricDailyNote">Aucune prédiction terminée aujourd'hui.</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-value" id="metricRounds">0</div>
+        <div class="mini-label">Manches observées</div>
+        <div class="mini-note">Manches finales enregistrées dans la base SQLite (survit aux redémarrages).</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-value" id="metricCalib">—</div>
+        <div class="mini-label">Erreur de calibration</div>
+        <div class="mini-note" id="metricCalibNote">Score plus bas = meilleure calibration.</div>
+      </div>
+    </div>
+
+    <h3 class="section-sub">Validation par round</h3>
+    <div id="roundMetrics"></div>
+    <p class="note">Statistiques conditionnelles : le dénominateur de chaque round ne comprend que les prédictions ayant atteint ce round.</p>
+
+    <h3 class="section-sub">Probabilité annoncée / résultat observé</h3>
+    <table class="calib-table">
+      <thead><tr><th>Probabilité annoncée</th><th>Moyenne annoncée</th><th>Réussite observée</th><th>n</th></tr></thead>
+      <tbody id="calibBody"><tr><td colspan="4">Pas encore de données.</td></tr></tbody>
+    </table>
+    <p class="note">Cette comparaison contrôle la calibration historique. Elle ne garantit pas la probabilité d'une prochaine manche.</p>
+  </section>
+
+  <!-- ================= DERNIERS COEFFICIENTS ================= -->
+  <section class="card">
+    <div class="card-head">🕒 DERNIERS COEFFICIENTS RÉELS</div>
+    <div class="chips" id="coefChips"><span class="log-empty">Aucun coefficient enregistré.</span></div>
+  </section>
+
+  <!-- ================= HISTORIQUE ================= -->
+  <section class="card">
+    <div class="card-head hist-head">
+      <span>🕘 HISTORIQUE</span>
+      <button class="btn btn-ghost" id="histToggle">Masquer</button>
+    </div>
+    <div id="histList"><div class="log-empty">Aucune prédiction.</div></div>
+  </section>
+
+  <!-- ================= AVERTISSEMENT ================= -->
+  <footer class="disclaimer">
+    <strong>⚠️ Avertissement honnête.</strong> Les manches de jeux de type crash sont générées par un
+    générateur aléatoire et restent statistiquement indépendantes les unes des autres : aucun algorithme
+    ne peut les prédire durablement. Ce tableau de bord mesure le système en toute transparence
+    (référence empirique, calibration, espérance mathématique, abstention) — un taux de validation élevé
+    reflète surtout des cibles faciles à atteindre, pas une capacité de prédiction. L'espérance mathématique
+    reste négative (avantage maison). Ne misez jamais une somme dont la perte vous mettrait en difficulté.
+    Les identifiants de session sont lus depuis <code>.env</code> (jamais dans le code) — ne les partagez pas
+    et renouvelez-les régulièrement.
+  </footer>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
