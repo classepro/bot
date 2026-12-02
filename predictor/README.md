@@ -98,11 +98,22 @@ pip install -r requirements.txt
 
 # Démo avec des manches synthétiques (aucune connexion nécessaire) :
 python main.py --simulate
-
-# Mode live : copier .env.example vers .env et renseigner les identifiants :
-cp .env.example .env      # puis éditer CRASH_STATE_URL / CRASH_CUSTOMER_ID / CRASH_SESSION_ID
-python main.py --live
 ```
+
+### Mode live — clés en dur (utilisateur unique, hors git)
+
+```bash
+cp credentials.example.py credentials.py   # puis coller vos 3 valeurs dedans
+python main.py --live                      # mode live automatique si credentials.py est renseigné
+```
+
+`credentials.py` est **ignoré par git** : les clés ne quittent jamais la machine.
+Les variables d'environnement (`CRASH_STATE_URL`, `CRASH_CUSTOMER_ID`,
+`CRASH_SESSION_ID`, voir `.env.example`) restent disponibles et ont la priorité.
+
+📄 **`HANDOFF.md`** : document de passation complet (spécification de la
+récupération des coefficients, architecture, algorithmes, étapes locales,
+critères d'acceptation) destiné à un autre agent.
 
 Le tableau de bord est servi sur `http://localhost:8000` (polling 1,5 s).
 Boutons **Démarrer / Arrêter** pour contrôler la collecte à chaud.
@@ -142,6 +153,7 @@ Aucun secret n'est exposé par l'API.
   (plus de chevauchement de manches entre prédictions).
 - **Jeton de session** : la V13 embarquait un `session-id` et des clés Firebase
   **en clair** dans le HTML. Considerez-les compromise : renouvelez le
-  session-id et régénérez les clés. En V14, tout passe par `.env` (ignoré par git).
+  session-id et régénérez les clés. En V14, les clés vivent dans `credentials.py`
+  ou `.env` (tous deux ignorés par git).
 - Utilisation responsable : outillez-vous pour comprendre les probabilités, pas
   pour « battre » un RNG. Ne misez jamais plus que ce que vous pouvez perdre.

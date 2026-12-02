@@ -15,6 +15,38 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
 
+def _load_credentials_file() -> dict:
+    """Lit `credentials.py` (fichier LOCAL, ignoré par git) s'il existe.
+
+    Permet de coder les clés directement dans le projet (utilisateur unique,
+    mode test) sans passer par des variables d'environnement. Chargement par
+    chemin explicite : aucun conflit de nom, aucune dépendance au sys.path.
+
+    Format attendu :
+        CRASH_STATE_URL   = "https://.../state"
+        CRASH_CUSTOMER_ID = "..."
+        CRASH_SESSION_ID  = "..."
+    """
+    path = BASE_DIR / "credentials.py"
+    if not path.exists():
+        return {}
+    try:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("_predictor_credentials", path)
+        if spec is None or spec.loader is None:
+            return {}
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception:
+        return {}
+    return {
+        "state_url": getattr(module, "CRASH_STATE_URL", "") or "",
+        "customer_id": getattr(module, "CRASH_CUSTOMER_ID", "") or "",
+        "session_id": getattr(module, "CRASH_SESSION_ID", "") or "",
+    }
+
+
 def _load_dotenv(path: Path) -> None:
     """Charge un fichier .env minimal (KEY=VALUE). L'environnement existant garde la priorité."""
     if not path.exists():
@@ -105,13 +137,14 @@ class Config:
     @classmethod
     def from_env(cls) -> "Config":
         _load_dotenv(BASE_DIR / ".env")
+        creds = _load_credentials_file()  # clés en dur dans credentials.py (local, hors git)
         defaults = cls()
         grid = _env_float_tuple("PREDICTOR_TARGET_GRID", ())
         return cls(
-            mode=_env("PREDICTOR_MODE", "simulate").lower(),
-            state_url=_env("CRASH_STATE_URL", ""),
-            customer_id=_env("CRASH_CUSTOMER_ID", ""),
-            session_id=_env("CRASH_SESSION_ID", ""),
+            mode=_env("PREDICTOR_MODE", "live" if creds.get("session_id") else "simulate").lower(),
+            state_url=_env("CRASH_STATE_URL", creds.get("state_url", "")),
+            customer_id=_env("CRASH_CUSTOMER_ID", creds.get("customer_id", "")),
+            session_id=_env("CRASH_SESSION_ID", creds.get("session_id", "")),
             poll_interval=_env("PREDICTOR_POLL_INTERVAL", 1.5, float),
             sim_interval=_env("PREDICTOR_SIM_INTERVAL", 4.0, float),
             sim_jitter=_env("PREDICTOR_SIM_JITTER", 2.0, float),
